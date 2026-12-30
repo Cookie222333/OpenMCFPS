@@ -1,8 +1,10 @@
 #include "voxel_map.h"
 #include "mc_jar.h"
 #include "voxel_col.h"
+#include "shader_water.h"
 #include "shader_world.h"
 #include "raylib.h"
+#include "rlgl.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,9 +19,9 @@ typedef struct {
 static uint16_t *v_data = NULL;
 static int       v_sx = 0, v_sy = 0, v_sz = 0;
 static float     v_ox = 0, v_oy = 0, v_oz = 0, v_scale = 1.0f;
-static Model     v_model = { 0 };
-static Shader    v_def_sh = { 0 };
-static int       v_loaded = 0;
+static Model     v_model = { 0 }, v_water_model = { 0 };
+static Shader    v_def_sh = { 0 }, v_wdef_sh = { 0 };
+static int       v_loaded = 0, v_has_water = 0;
 static char      v_cur_code[32] = { 0 };
 
 static inline uint16_t v_get(int x, int y, int z)
@@ -28,12 +30,13 @@ static inline uint16_t v_get(int x, int y, int z)
     return v_data[((size_t)y * (size_t)v_sz + (size_t)z) * (size_t)v_sx + (size_t)x];
 }
 
+static inline int is_water_id(uint16_t m) { const McBlockInfo *bi = m ? mc_jar_info(m) : NULL; return m && (m == MC_CORE_WATER_ID || (bi && bi->is_water)); }
+static inline int is_water_at(int x, int y, int z) { return is_water_id(VCELL_MAT(v_get(x, y, z))); }
+
 static inline int is_opaque(int x, int y, int z)
 {
-    uint16_t c = v_get(x, y, z);
-    uint16_t m = VCELL_MAT(c);
-    uint8_t sh = VCELL_SHAPE(c);
-    if (m == 0 || sh != VSHAPE_FULL) return 0;
+    uint16_t c = v_get(x, y, z), m = VCELL_MAT(c);
+    if (m == 0 || VCELL_SHAPE(c) != VSHAPE_FULL) return 0;
     const McBlockInfo *bi = mc_jar_info(m);
     return bi && !bi->is_cutout;
 }
@@ -146,53 +149,63 @@ static void emit_decor_cross(VmBuf *b, int x, int y, int z, uint16_t id)
     }
 }
 
+static Model upload_vmbuf(VmBuf *b, Shader sh, Shader *out_def)
+{
+    Mesh m = { 0 }; m.vertexCount = b->vcount; m.triangleCount = b->vcount / 3;
+    m.vertices = b->pos; m.normals = b->nrm; m.texcoords = b->uv; m.colors = b->col;
+    UploadMesh(&m, false);
+    Model mdl = LoadModelFromMesh(m);
+    *out_def = mdl.materials[0].shader;
+    mdl.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = mc_jar_atlas();
+    if (sh.id > 0) mdl.materials[0].shader = sh;
+    return mdl;
+}
+
 static void build_mesh(void)
 {
     mc_jar_init();
-    VmBuf b = { 0 };
-    for (int y = 0; y < v_sy; y++) {
-        for (int z = 0; z < v_sz; z++) {
-            for (int x = 0; x < v_sx; x++) {
-                uint16_t c = v_get(x, y, z);
-                uint16_t id = VCELL_MAT(c);
-                if (id == 0) continue;
-                uint8_t sh = VCELL_SHAPE(c);
-                if (sh == VSHAPE_DECOR) { emit_decor_cross(&b, x, y, z, id); continue; }
-                if (sh >= VSHAPE_STAIR_N && sh <= VSHAPE_STAIR_W) {
-                    emit_sub_box(&b, x, y, z, id, 0, 0, 0, 1, 0.5f, 1);
-                    if (sh == VSHAPE_STAIR_N) emit_sub_box(&b, x, y, z, id, 0, 0.5f, 0, 1, 1, 0.5f);
-                    else if (sh == VSHAPE_STAIR_S) emit_sub_box(&b, x, y, z, id, 0, 0.5f, 0.5f, 1, 1, 1);
-                    else if (sh == VSHAPE_STAIR_E) emit_sub_box(&b, x, y, z, id, 0.5f, 0.5f, 0, 1, 1, 1);
-                    else emit_sub_box(&b, x, y, z, id, 0, 0.5f, 0, 0.5f, 1, 1);
-                    continue;
-                }
-                float x0 = (sh == VSHAPE_FENCE) ? 0.30f : 0.0f, x1 = (sh == VSHAPE_FENCE) ? 0.70f : 1.0f;
-                float y0 = (sh == VSHAPE_SLAB_T) ? 0.50f : 0.0f;
-                float y1 = (sh == VSHAPE_SLAB_B) ? 0.50f : (sh == VSHAPE_THIN ? 0.12f : 1.0f);
-                int full = (sh == VSHAPE_FULL);
-                if (!full || !is_opaque(x, y + 1, z)) emit_box_face(&b, x, y, z, 0, id, x0, y0, x0, x1, y1, x1, full);
-                if (y > 0 && (!full || !is_opaque(x, y - 1, z))) emit_box_face(&b, x, y, z, 1, id, x0, y0, x0, x1, y1, x1, full);
-                if (!full || !is_opaque(x, y, z + 1)) emit_box_face(&b, x, y, z, 2, id, x0, y0, x0, x1, y1, x1, full);
-                if (!full || !is_opaque(x, y, z - 1)) emit_box_face(&b, x, y, z, 3, id, x0, y0, x0, x1, y1, x1, full);
-                if (!full || !is_opaque(x + 1, y, z)) emit_box_face(&b, x, y, z, 4, id, x0, y0, x0, x1, y1, x1, full);
-                if (!full || !is_opaque(x - 1, y, z)) emit_box_face(&b, x, y, z, 5, id, x0, y0, x0, x1, y1, x1, full);
+    VmBuf b = { 0 }, wb = { 0 };
+    static const int FD[6][3] = { {0,1,0},{0,-1,0},{0,0,1},{0,0,-1},{1,0,0},{-1,0,0} };
+    for (int y = 0; y < v_sy; y++) for (int z = 0; z < v_sz; z++) for (int x = 0; x < v_sx; x++) {
+        uint16_t c = v_get(x, y, z), id = VCELL_MAT(c);
+        if (id == 0) continue;
+        if (is_water_id(id)) {
+            float top = is_water_at(x, y + 1, z) ? 1.0f : 0.88f;
+            for (int f = 0; f < 6; f++) {
+                int nx = x + FD[f][0], ny = y + FD[f][1], nz = z + FD[f][2];
+                if ((f != 1 || y > 0) && !is_water_at(nx, ny, nz) && !is_opaque(nx, ny, nz))
+                    emit_box_face(&wb, x, y, z, f, id, 0, 0, 0, 1, top, 1, 0);
             }
+            continue;
+        }
+        uint8_t sh = VCELL_SHAPE(c);
+        if (sh == VSHAPE_DECOR) { emit_decor_cross(&b, x, y, z, id); continue; }
+        if (sh >= VSHAPE_STAIR_N && sh <= VSHAPE_STAIR_W) {
+            emit_sub_box(&b, x, y, z, id, 0, 0, 0, 1, 0.5f, 1);
+            if (sh == VSHAPE_STAIR_N) emit_sub_box(&b, x, y, z, id, 0, 0.5f, 0, 1, 1, 0.5f);
+            else if (sh == VSHAPE_STAIR_S) emit_sub_box(&b, x, y, z, id, 0, 0.5f, 0.5f, 1, 1, 1);
+            else if (sh == VSHAPE_STAIR_E) emit_sub_box(&b, x, y, z, id, 0.5f, 0.5f, 0, 1, 1, 1);
+            else emit_sub_box(&b, x, y, z, id, 0, 0.5f, 0, 0.5f, 1, 1);
+            continue;
+        }
+        float x0 = (sh == VSHAPE_FENCE) ? 0.30f : 0.0f, x1 = (sh == VSHAPE_FENCE) ? 0.70f : 1.0f;
+        float y0 = (sh == VSHAPE_SLAB_T) ? 0.50f : 0.0f;
+        float y1 = (sh == VSHAPE_SLAB_B) ? 0.50f : (sh == VSHAPE_THIN ? 0.12f : 1.0f);
+        int full = (sh == VSHAPE_FULL);
+        for (int f = 0; f < 6; f++) {
+            int nx = x + FD[f][0], ny = y + FD[f][1], nz = z + FD[f][2];
+            if ((f != 1 || y > 0) && (!full || !is_opaque(nx, ny, nz)))
+                emit_box_face(&b, x, y, z, f, id, x0, y0, x0, x1, y1, x1, full);
         }
     }
-    Mesh mesh = { 0 };
-    mesh.vertexCount = b.vcount; mesh.triangleCount = b.vcount / 3;
-    mesh.vertices = b.pos; mesh.normals = b.nrm; mesh.texcoords = b.uv; mesh.colors = b.col;
-    UploadMesh(&mesh, false);
-    v_model = LoadModelFromMesh(mesh);
-    v_def_sh = v_model.materials[0].shader;
-    v_model.materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = mc_jar_atlas();
-    Shader sh = shader_world_get();
-    if (sh.id > 0) v_model.materials[0].shader = sh;
+    v_model = upload_vmbuf(&b, shader_world_get(), &v_def_sh);
     v_loaded = 1;
+    if (wb.vcount > 0) { v_water_model = upload_vmbuf(&wb, shader_water_get(), &v_wdef_sh); v_has_water = 1; }
 }
 
 static void free_model_only(void)
 {
+    if (v_has_water) { v_water_model.materials[0].shader = v_wdef_sh; UnloadModel(v_water_model); v_has_water = 0; }
     if (v_loaded) { v_model.materials[0].shader = v_def_sh; UnloadModel(v_model); v_loaded = 0; }
     if (v_data) { free(v_data); v_data = NULL; }
     v_sx = v_sy = v_sz = 0;
@@ -207,11 +220,7 @@ int voxel_map_load(const char *map_code)
 
     const char *pf[3] = { "assets/maps/", "../assets/maps/", "../../assets/maps/" };
     char path[160]; FILE *fp = NULL;
-    for (int i = 0; i < 3; i++) {
-        snprintf(path, sizeof path, "%s%s.omcv", pf[i], map_code);
-        fp = fopen(path, "rb");
-        if (fp) break;
-    }
+    for (int i = 0; i < 3 && !fp; i++) { snprintf(path, sizeof path, "%s%s.omcv", pf[i], map_code); fp = fopen(path, "rb"); }
     if (!fp) return 0;
 
     char magic[4]; uint16_t sx, sy, sz; float ox, oy, oz, sc; uint32_t rle_n;
@@ -270,16 +279,19 @@ void voxel_map_draw_shadow(void)
 {
     if (!v_loaded) return;
     Shader prev = v_model.materials[0].shader;
-    v_model.materials[0].shader = v_def_sh;
-    v_model.materials[0].maps[MATERIAL_MAP_METALNESS].texture = (Texture2D){ 0 };
+    v_model.materials[0].shader = v_def_sh; v_model.materials[0].maps[MATERIAL_MAP_METALNESS].texture = (Texture2D){ 0 };
     DrawModel(v_model, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
     v_model.materials[0].shader = prev;
 }
 void voxel_map_draw(int quality)
 {
-    (void)quality;
-    if (!v_loaded) return;
+    (void)quality; if (!v_loaded) return;
     v_model.materials[0].maps[MATERIAL_MAP_METALNESS].texture = shader_world_shadow_tex();
     DrawModel(v_model, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
+    if (v_has_water) {
+        rlDrawRenderBatchActive(); rlDisableBackfaceCulling(); BeginBlendMode(BLEND_ALPHA);
+        DrawModel(v_water_model, (Vector3){ 0, 0, 0 }, 1.0f, WHITE);
+        EndBlendMode(); rlDrawRenderBatchActive(); rlEnableBackfaceCulling();
+    }
 }
 void voxel_map_shutdown(void) { free_model_only(); mc_jar_shutdown(); v_cur_code[0] = '\0'; }

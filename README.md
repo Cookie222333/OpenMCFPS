@@ -1,4 +1,4 @@
-# OpenMCFPS v9.0
+# OpenMCFPS v9.1
 
 轻量级跨平台 3D 方块战术射击游戏（Windows / macOS / Linux）。采用纯 C99 + raylib 5.5 + ENet 1.3.18 构建，客户端仅 ~1.5 MB、独立服务端 ~290 KB，不吃配置、原生高分辨率无锁帧流畅运行。
 
@@ -9,8 +9,9 @@
 - **正版 Minecraft 皮肤与披风 + 关节动作优化**：
   - 运行时通过 Mojang 官方公开 API 异步获取玩家正版皮肤（Classic 4px / Slim 3px）与披风，支持自定义本地头像。
   - 强化关节动作、持枪姿态、死亡自动观战 + `[M]` 手动观战（第一人称 / 第三人称追尾 / 自由漫游三视角）。
-- **真 2048px 硬件光影与 6 种动态天气（`[P]` 一键切换）**：
+- **真 2048px 硬件光影、动态液态水与共享物理引擎（`[P]` 一键切换天气）**：
   - OpenGL 3.3 实时 2048×2048 硬件 Shadow Map + 3×3 PCF 柔和软阴影，支持设置页实时调节 **光影强度（0%–150%）** 与 **光影大小/范围（50%–200%）**。
+  - **动态半透明液态水着色器 & 共享流体/刚体物理引擎**：3 层实时涌动水波、Schlick 菲涅尔天空镜面反射、水底动态焦散光斑与水下蓝青折射视野；支持真实水体浮力与 3D 游泳（`Space` 上浮/跃岸、`Ctrl` 下潜）、高空落水缓冲、投掷物水中浮力与**燃烧瓶遇水熄灭**、HE 手雷 3D 爆炸击飞冲击波。
   - 6 种实时天气与昼夜系统：晴朗日照 / 60 秒太阳东升西落昼夜循环 / 金色黄昏长影 / 3D 阴雨湿滑水洼 / 雷暴闪电 / 极光 3D 飘雪。
 - **统一 3D 体素引擎（OMC3）与自定义地图导入**：
   - 内置 1.5x 精雕 `Dust2` 爆破图与 `Aim_Botz` 360° 练枪靶场，客户端与服务端共享 3D 体素碰撞（整块/半砖/楼梯/栏杆/薄片/装饰）与 8 方向防卡死 A* 战术机器人 AI。
@@ -18,6 +19,10 @@
 - **独立 CozyUI+ 开发者地图制作工具（`tinyfps_editor`）**：
   - 项目管理首页（新建平地项目 + 历史记录，不含内置地图）、运行时直读本地正版 Minecraft `.jar` 全部 1,300+ 方块贴图（零 Mojang 版权文件打包）。
   - 10 格快捷栏（第 10 格 `[0]` 为选区工具，支持 `F` 填充 / `H` 空心墙 / `X` 清空）、`Alt` 一键循环切换 T/CT 出生点与 A/B 包点、32 步撤销/重做、`[F1]` 快捷键总览、`ESC` 退出菜单与一键导出地图包。
+
+- **独立 UDP 服务端与预留插件接口（C ABI v1）**：
+  - 基于 ENet 1.3.18 纯 UDP 协议（默认 `27015/UDP`，10 人局约 12 KB/s），支持动态加载 `.dll` / `.so` / `.dylib` 服务端插件。
+  - 完整开服步骤、防火墙放行命令与插件开发 SDK 见 [**SERVER_GUIDE.md**](SERVER_GUIDE.md) 与 [`plugins/example_plugin.c`](plugins/example_plugin.c)。
 
 ## 常用快捷键
 | 场景 | 按键 | 功能 |
@@ -34,10 +39,10 @@
 
 ```bash
 # Windows (PowerShell + MSVC / CMake)
-./build.ps1 && ./tools/smoke_test.ps1 && ./tools/package.ps1 -Version 9.0.0
+./build.ps1 && ./tools/smoke_test.ps1 && ./tools/package.ps1 -Version 9.1.0
 
 # macOS / Linux (CMake + Clang/GCC)
-./build.sh && ./tools/smoke_test.sh && ./tools/package.sh 9.0.0
+./build.sh && ./tools/smoke_test.sh && ./tools/package.sh 9.1.0
 ```
 
 > 独立开源声明与第三方许可（raylib / ENet / CozyUI+ / Noto Sans SC）见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。本项目不打包任何 Mojang / Valve 版权资产。

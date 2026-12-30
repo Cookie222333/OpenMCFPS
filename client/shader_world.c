@@ -1,4 +1,5 @@
 #include "shader_world.h"
+#include "shader_water.h"
 #include "weather.h"
 #include <math.h>
 #include "raymath.h"
@@ -93,23 +94,23 @@ static const char *FS_WORLD =
     "  albedo *= mix(1.0, 0.68, puddle * 0.70);\n"
     "  if (uSnow > 0.2 && floorMask > 0.5) albedo = mix(albedo, vec3(0.90, 0.94, 0.99), uSnow * 0.26 * vnoise(fragPos.xz * 0.35));\n"
     "  float hemi = n.y * 0.5 + 0.5;\n"
-    "  vec3 amb = mix(uGndCol * 0.88, uSkyCol * 1.08, hemi) * (0.46 + uFlash * 0.45);\n"
-    "  float bounce = max(dot(n, vec3(-l.x, 0.42, -l.z)), 0.0) * ((uQual >= 3.0) ? 0.24 : 0.14);\n"
-    "  vec3 direct = uSunCol * (ndl * sh * cloud * (1.02 - uWet * 0.35));\n"
+    "  vec3 amb = mix(uGndCol * 0.88, uSkyCol * 1.12, hemi) * (0.50 + uFlash * 0.45);\n"
+    "  float bounce = max(dot(n, vec3(-l.x, 0.45, -l.z)), 0.0) * ((uQual >= 3.0) ? 0.24 : 0.14);\n"
+    "  vec3 direct = uSunCol * (ndl * sh * cloud * (1.02 - uWet * 0.20));\n"
     "  vec3 base = albedo * (amb + uGndCol * bounce + direct);\n"
     "  if (uQual >= 2.0) {\n"
     "    float fres = pow(1.0 - max(dot(n, v), 0.0), 3.2);\n"
     "    vec3 h = normalize(l + v);\n"
-    "    float spec = pow(max(dot(n, h), 0.0), mix(44.0, 118.0, puddle)) * sh * (0.12 + puddle * 1.15);\n"
+    "    float spec = pow(max(dot(n, h), 0.0), mix(44.0, 118.0, puddle)) * sh * (0.16 + puddle * 1.20);\n"
     "    base += uSunCol * spec;\n"
     "    if (puddle > 0.04) {\n"
     "      vec3 refl = reflect(-v, n);\n"
-    "      vec3 skyRefl = mix(uFogCol * 1.02, uSkyCol * 1.24, clamp(refl.y * 0.9 + 0.25, 0.0, 1.0));\n"
-    "      base = mix(base, skyRefl, puddle * (0.20 + fres * 0.48));\n"
+    "      vec3 skyRefl = mix(uFogCol * 1.04, uSkyCol * 1.28, clamp(refl.y * 0.9 + 0.25, 0.0, 1.0));\n"
+    "      base = mix(base, skyRefl, puddle * (0.22 + fres * 0.48));\n"
     "    }\n"
     "    float lum = dot(base, vec3(0.299, 0.587, 0.114));\n"
-    "    base += base * smoothstep(0.80, 1.45, lum) * ((uQual >= 4.0) ? 0.26 : 0.16);\n"
-    "    base = aces(base * ((uQual >= 4.0) ? 1.16 : 1.08));\n"
+    "    base += base * smoothstep(0.82, 1.50, lum) * ((uQual >= 4.0) ? 0.22 : 0.14);\n"
+    "    base = aces(base * ((uQual >= 4.0) ? 1.14 : 1.08));\n"
     "  }\n"
     "  float dist = length(fragPos - uCamPos);\n"
     "  float fog = 1.0 - exp(-pow(max(dist - 22.0, 0.0) / max(uFogDist, 28.0), 1.32));\n"
@@ -176,6 +177,7 @@ void shader_world_init(void)
     loc_g_cam   = GetShaderLocation(sh_gun, "uCamPos");
     loc_g_ultra = GetShaderLocation(sh_gun, "uUltra");
     init_shadow_fbo();
+    shader_water_init();
     sh_ready = 1;
     shader_world_update(THEME_SAND, 0, 3, (Vector3){ 0.0f, 1.5f, 2.0f });
 }
@@ -186,6 +188,7 @@ void shader_world_shutdown(void)
     if (sh_depth_tex) { rlUnloadTexture(sh_depth_tex); sh_depth_tex = 0; }
     if (sh_fbo) { rlUnloadFramebuffer(sh_fbo); sh_fbo = 0; }
     UnloadShader(sh_world); UnloadShader(sh_gun);
+    shader_water_shutdown();
     sh_ready = sh_map_ok = sh_has_shadow = 0;
 }
 
@@ -273,6 +276,7 @@ void shader_world_update(MapTheme theme, int sky_style, int quality, Vector3 cam
     SetShaderValue(sh_gun, loc_g_sky,   ws.sky_col, SHADER_UNIFORM_VEC3);
     SetShaderValue(sh_gun, loc_g_cam,   gcam,       SHADER_UNIFORM_VEC3);
     SetShaderValue(sh_gun, loc_g_ultra, &ultra,     SHADER_UNIFORM_FLOAT);
+    shader_water_update(&ws, cam_pos, tm, fdist, qual);
 }
 
 void shader_world_draw_sky(MapTheme theme, int sky_style, Vector3 cam_pos)

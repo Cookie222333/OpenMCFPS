@@ -29,11 +29,7 @@ const VoxelCol *vcol_load(const char *map_code)
 
     const char *pf[3] = { "assets/maps/", "../assets/maps/", "../../assets/maps/" };
     char path[160]; FILE *fp = NULL;
-    for (int i = 0; i < 3; i++) {
-        snprintf(path, sizeof path, "%s%s.omcv", pf[i], map_code);
-        fp = fopen(path, "rb");
-        if (fp) break;
-    }
+    for (int i = 0; i < 3 && !fp; i++) { snprintf(path, sizeof path, "%s%s.omcv", pf[i], map_code); fp = fopen(path, "rb"); }
     if (!fp) return NULL;
 
     char magic[4]; uint16_t sx, sy, sz; float ox, oy, oz, sc; uint32_t rle_n;
@@ -41,14 +37,19 @@ const VoxelCol *vcol_load(const char *map_code)
         fread(&sx, 2, 1, fp) != 1 || fread(&sy, 2, 1, fp) != 1 || fread(&sz, 2, 1, fp) != 1 ||
         fread(&ox, 4, 1, fp) != 1 || fread(&oy, 4, 1, fp) != 1 || fread(&oz, 4, 1, fp) != 1 ||
         fread(&sc, 4, 1, fp) != 1) { fclose(fp); return NULL; }
+    vc->water_mat[VMAT_CORE_WATER] = 1;
     int is_v3 = (magic[3] == '3');
     if (is_v3) {
         uint16_t pal_n = 0;
         if (fread(&pal_n, 2, 1, fp) != 1) { fclose(fp); return NULL; }
         for (uint16_t i = 0; i < pal_n; i++) {
-            uint8_t len = 0;
+            uint8_t len = 0; char bname[64];
             if (fread(&len, 1, 1, fp) != 1) { fclose(fp); return NULL; }
-            if (len > 0) fseek(fp, (long)len, SEEK_CUR);
+            uint8_t rlen = len < 63 ? len : 63;
+            if (rlen > 0 && fread(bname, 1, rlen, fp) != rlen) { fclose(fp); return NULL; }
+            if (len > rlen) fseek(fp, (long)(len - rlen), SEEK_CUR);
+            bname[rlen] = '\0';
+            if (i + 1 < 2048 && strstr(bname, "water") != NULL) vc->water_mat[i + 1] = 1;
         }
     }
     if (fread(&rle_n, 4, 1, fp) != 1) { fclose(fp); return NULL; }
@@ -59,19 +60,12 @@ const VoxelCol *vcol_load(const char *map_code)
     if (!vc->data) { fclose(fp); return NULL; }
     size_t pos = 0;
     for (uint32_t i = 0; i < rle_n && pos < total; i++) {
-        uint16_t run = 0, cell = 0;
+        uint16_t run = 0, cell = 0; uint8_t bid = 0;
         if (fread(&run, 2, 1, fp) != 1) break;
-        if (is_v3) {
-            if (fread(&cell, 2, 1, fp) != 1) break;
-        } else {
-            uint8_t bid = 0;
-            if (fread(&bid, 1, 1, fp) != 1) break;
-            cell = VCELL_FROM_V2(bid);
-        }
+        if (is_v3) { if (fread(&cell, 2, 1, fp) != 1) break; }
+        else { if (fread(&bid, 1, 1, fp) != 1) break; cell = VCELL_FROM_V2(bid); }
         if (pos + run > total) run = (uint16_t)(total - pos);
-        if (VCELL_MAT(cell) > 0) {
-            for (uint16_t k = 0; k < run; k++) vc->data[pos + k] = cell;
-        }
+        if (VCELL_MAT(cell) > 0) for (uint16_t k = 0; k < run; k++) vc->data[pos + k] = cell;
         pos += run;
     }
     fclose(fp);
@@ -82,10 +76,17 @@ const VoxelCol *vcol_load(const char *map_code)
     return vc;
 }
 
+int vcol_is_water_cell(const VoxelCol *vc, int vx, int vy, int vz)
+{
+    uint16_t m = VCELL_MAT(vc_get(vc, vx, vy, vz));
+    return (m > 0 && m < 2048 && vc->water_mat[m]) ? 1 : 0;
+}
+
 int vcol_cell_box(const VoxelCol *vc, int vx, int vy, int vz, float b[6])
 {
     uint16_t c = vc_get(vc, vx, vy, vz);
-    if (VCELL_MAT(c) == 0) return 0;
+    uint16_t m = VCELL_MAT(c);
+    if (m == 0 || (m < 2048 && vc->water_mat[m])) return 0;
     uint8_t sh = VCELL_SHAPE(c);
     if (sh == VSHAPE_DECOR) return 0;
     float s = vc->scale;
@@ -94,10 +95,7 @@ int vcol_cell_box(const VoxelCol *vc, int vx, int vy, int vz, float b[6])
     if (sh == VSHAPE_SLAB_B || (sh >= VSHAPE_STAIR_N && sh <= VSHAPE_STAIR_W)) { y1 = y0 + s * 0.50f; }
     else if (sh == VSHAPE_SLAB_T) { y0 = y0 + s * 0.50f; }
     else if (sh == VSHAPE_THIN) { y1 = y0 + s * 0.12f; }
-    else if (sh == VSHAPE_FENCE) {
-        x0 += s * 0.30f; x1 -= s * 0.30f;
-        z0 += s * 0.30f; z1 -= s * 0.30f;
-    }
+    else if (sh == VSHAPE_FENCE) { x0 += s * 0.30f; x1 -= s * 0.30f; z0 += s * 0.30f; z1 -= s * 0.30f; }
     b[0] = x0; b[1] = y0; b[2] = z0; b[3] = x1; b[4] = y1; b[5] = z1;
     return 1;
 }
@@ -193,11 +191,8 @@ void vcol_step_vertical(const VoxelCol *vc, float x, float *y, float z,
             }
 
     if (*vy > 0.0f && new_y + h > best_ceil) { new_y = best_ceil - h; *vy = 0.0f; }
-    if (new_y <= best_floor + 0.015f) {
-        *y = best_floor; *vy = 0.0f; *on_ground = 1;
-    } else {
-        *y = new_y; *on_ground = 0;
-    }
+    if (new_y <= best_floor + 0.015f) { *y = best_floor; *vy = 0.0f; *on_ground = 1; }
+    else { *y = new_y; *on_ground = 0; }
 }
 
 static int ray_box_hit(float ox, float oy, float oz, float dx, float dy, float dz, const float b[6], float max_t, float *out_t)
@@ -237,9 +232,7 @@ float vcol_raycast(const VoxelCol *vc, float ox, float oy, float oz,
     for (int iter = 0; iter < 320; iter++) {
         if (vx >= 0 && vy >= 0 && vz >= 0 && vx < vc->sx && vy < vc->sy && vz < vc->sz) {
             float b[6], ht;
-            if (vcol_cell_box(vc, vx, vy, vz, b) && ray_box_hit(ox, oy, oz, dx, dy, dz, b, best, &ht)) {
-                return ht;
-            }
+            if (vcol_cell_box(vc, vx, vy, vz, b) && ray_box_hit(ox, oy, oz, dx, dy, dz, b, best, &ht)) return ht;
         }
         float t_next = tx_m < ty_m ? (tx_m < tz_m ? tx_m : tz_m) : (ty_m < tz_m ? ty_m : tz_m);
         if (t_next > best) break;

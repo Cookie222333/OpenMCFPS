@@ -11,6 +11,7 @@
 #include "mc_model.h"
 #include "mc_skin.h"
 #include "nade_models.h"
+#include "physics.h"
 #include "raycast.h"
 #include "shader_world.h"
 #include "spectator.h"
@@ -212,6 +213,12 @@ void render_world(const ClientWorld *w, const ClientConfig *cfg, float time_sec)
     rlDrawRenderBatchActive();
     rlDisableDepthTest();
     rlDisableDepthMask();
+    // Underwater crystal cyan-blue refraction tint when camera eyes are submerged!
+    if (phys_water_at(w->map.vcol, cam_pos.x, cam_pos.y, cam_pos.z)) {
+        int sw = display_w(), sh = display_h();
+        DrawRectangle(0, 0, sw, sh, (Color){ 18, 108, 152, 118 });
+        DrawRectangleGradientV(0, 0, sw, sh / 3, (Color){ 90, 210, 245, 42 }, (Color){ 12, 68, 106, 0 });
+    }
     // Dense full-screen gray mist overlay when standing inside a smoke cloud!
     if (in_smoke > 0.01f)
         DrawRectangle(0, 0, display_w(), display_h(), (Color){ 204, 212, 218, (unsigned char)(in_smoke * 244.0f) });

@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "physics.h"
 #include "raycast.h"
 
 void nades_reset(SrvState *s) { memset(s->nades, 0, sizeof s->nades); }
@@ -63,6 +64,7 @@ static void detonate_he(SrvState *s, const SrvNade *n)
         if (hit < dist - 0.55f) continue;
         int dmg = (int)(98.0f * (1.0f - dist / 7.6f));
         if (dmg > 0) combat_apply_damage(s, n->owner_id, i, dmg, WEAP_AK47, HIT_STOMACH);
+        phys_apply_blast_impulse(&v->sim, n->x, n->y, n->z, 7.6f, 9.5f);
     }
 }
 
@@ -105,6 +107,7 @@ void nades_tick(SrvState *s)
 
         if (n->state == NSTATE_SMOKE) { if (n->timer <= 0.0f) n->active = 0; continue; }
         if (n->state == NSTATE_FIRE) {
+            if (phys_water_at(s->map.vcol, n->x, n->y + 0.12f, n->z)) { n->active = 0; continue; }
             if (do_burn) {
                 for (int p = 0; p < MAX_PLAYERS; p++) {
                     SrvPlayer *v = &s->players[p];
@@ -119,6 +122,9 @@ void nades_tick(SrvState *s)
         }
 
         n->vy -= 18.0f * TICK_DT;
+        int wf = phys_step_nade_fluid(s->map.vcol, n->x, n->y, n->z, &n->vx, &n->vy, &n->vz,
+                                      n->type == NADE_MOLOTOV, TICK_DT);
+        if (wf == 2) { n->active = 0; continue; } // Water extinguished Molotov!
         float nx = n->x + n->vx * TICK_DT;
         int hit_x = s->map.vcol ? vcol_aabb_solid(s->map.vcol, nx - 0.12f, n->y, n->z - 0.12f, nx + 0.12f, n->y + 0.24f, n->z + 0.12f)
                                 : (map_low_h(&s->map, (int)floorf(nx / MAP_CELL_SIZE), (int)floorf(n->z / MAP_CELL_SIZE)) > n->y + 0.1f);

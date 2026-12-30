@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "economy.h"
+#include "plugin_host.h"
 #include "raycast.h"
 #include "srv_net.h"
 
@@ -114,6 +115,7 @@ void combat_apply_damage(SrvState *s, int attacker, int victim, int dmg, int wea
         MsgKill k = { MSG_KILL, (uint8_t)attacker, (uint8_t)victim,
                       (uint8_t)weapon, (uint8_t)(hit_zone == HIT_HEAD) };
         srv_broadcast(s, &k, sizeof k, 1);
+        plugin_fire_kill(attacker, victim, weapon, hit_zone == HIT_HEAD);
         printf("[server] #%d killed #%d (%s%s)\n", attacker, victim,
                weapon_def(weapon)->code, hit_zone == HIT_HEAD ? " HS" : "");
     } else {

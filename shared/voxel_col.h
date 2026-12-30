@@ -22,6 +22,7 @@ enum {
 #define VCELL_SHAPE(c)      ((uint8_t)(((c) >> 12) & 0xFu))
 #define VCELL_MAKE(m, sh)   ((uint16_t)(((uint16_t)(m) & 0x0FFFu) | (((uint16_t)(sh) & 0xFu) << 12)))
 #define VCELL_FROM_V2(b)    VCELL_MAKE((uint16_t)((b) & 0x1Fu), (uint8_t)(((b) >> 5) & 7u))
+#define VMAT_CORE_WATER     32u
 
 typedef struct {
     int       loaded;
@@ -29,9 +30,11 @@ typedef struct {
     int       sx, sy, sz;
     float     ox, oy, oz, scale;
     uint16_t *data;
+    uint8_t   water_mat[2048];
 } VoxelCol;
 
 const VoxelCol *vcol_load(const char *map_code);
+int   vcol_is_water_cell(const VoxelCol *vc, int vx, int vy, int vz);
 int   vcol_cell_box(const VoxelCol *vc, int vx, int vy, int vz, float out_box[6]);
 int   vcol_aabb_solid(const VoxelCol *vc, float x0, float y0, float z0, float x1, float y1, float z1);
 int   vcol_step_horizontal(const VoxelCol *vc, float *x, float *y, float *z,

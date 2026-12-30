@@ -6,6 +6,7 @@
 #include "economy.h"
 #include "game_server.h"
 #include "nades.h"
+#include "plugin_host.h"
 
 void srv_send_to(SrvState *s, ENetPeer *peer, const void *data, size_t len, int reliable)
 {
@@ -105,6 +106,7 @@ static void on_hello(SrvState *s, ENetPeer *peer, const uint8_t *data, size_t le
         srv_send_to(s, peer, &pi, sizeof pi, 1);
     }
     srv_net_broadcast_player(s, id, 1);
+    plugin_fire_join(id, p->name, p->team, p->is_bot);
     printf("[server] '%s' joined #%d (team=%d, %d online)\n", p->name, id, p->team, srv_player_count());
 }
 
@@ -190,6 +192,7 @@ void srv_net_handle_event(SrvState *s, ENetEvent *ev)
         int id = (int)(intptr_t)ev->peer->data - 1;
         if (id >= 0 && id < MAX_PLAYERS && s->players[id].used) {
             combat_drop_bomb(s, id);
+            plugin_fire_leave(id, s->players[id].name);
             printf("[server] player #%d left\n", id);
             srv_net_broadcast_player(s, id, 0);
             memset(&s->players[id], 0, sizeof s->players[id]);

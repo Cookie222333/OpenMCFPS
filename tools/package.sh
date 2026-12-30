@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Package official OpenMCFPS macOS (.app + zip) or Linux (.tar.gz) release into build/dist/ (<= 10 MB).
 set -euo pipefail
-VER="${1:-9.0.0}"
+VER="${1:-9.1.0}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/build/bin"
 DIST="$ROOT/build/dist"
@@ -38,7 +38,9 @@ if [ "$OS" = "Darwin" ]; then
     fi
     cp "$BIN/tinyfps_server" "$STAGE/"
     chmod +x "$STAGE/tinyfps_server"
-    cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$STAGE/"
+    cp "$ROOT/README.md" "$ROOT/SERVER_GUIDE.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$STAGE/"
+    mkdir -p "$STAGE/plugins"
+    cp "$ROOT/server/plugin_api.h" "$ROOT/plugins/example_plugin.c" "$STAGE/plugins/"
     (cd "$DIST" && zip -qry "openmcfps-macos-$VER.zip" "openmcfps-macos-$VER")
     OUT="$DIST/openmcfps-macos-$VER.zip"
 else
@@ -59,7 +61,9 @@ EOF
 cd "$(dirname "$0")" && exec ./tinyfps_editor "$@"
 EOF
     chmod +x "$STAGE/play.sh" "$STAGE/map_editor.sh"
-    cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$STAGE/"
+    cp "$ROOT/README.md" "$ROOT/SERVER_GUIDE.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$STAGE/"
+    mkdir -p "$STAGE/plugins"
+    cp "$ROOT/server/plugin_api.h" "$ROOT/plugins/example_plugin.c" "$STAGE/plugins/"
     tar -C "$DIST" -czf "$DIST/openmcfps-linux-$VER.tar.gz" "openmcfps-linux-$VER"
     OUT="$DIST/openmcfps-linux-$VER.tar.gz"
 fi

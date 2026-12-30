@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "economy.h"
+#include "plugin_host.h"
 #include "srv_net.h"
 
 void combat_drop_bomb(SrvState *s, int id)
@@ -57,6 +58,7 @@ void combat_step_bomb(SrvState *s, int id, const InputCmd *in)
                 econ_on_plant(s, id);
                 MsgRound mr = { MSG_ROUND, 2, 255, (uint8_t)site, s->round_num };
                 srv_broadcast(s, &mr, sizeof mr, 1);
+                plugin_fire_bomb(OMC_BOMB_PLANTED, id, site);
                 printf("[server] BOMB PLANTED at site %c!\n", site == 0 ? 'A' : 'B');
             }
             return;
@@ -73,6 +75,7 @@ void combat_step_bomb(SrvState *s, int id, const InputCmd *in)
                 p->action_t = 0.0f; s->action_prog = 0;
                 MsgRound mr = { MSG_ROUND, 3, TEAM_CT, s->bomb_site, s->round_num };
                 srv_broadcast(s, &mr, sizeof mr, 1);
+                plugin_fire_bomb(OMC_BOMB_DEFUSED, id, s->bomb_site);
                 printf("[server] BOMB DEFUSED!\n");
             }
             return;

@@ -16,7 +16,7 @@ static uint32_t vh(uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x
 
 static void core_tile_pixel(int id, int px, int py, unsigned char *rgba)
 {
-    static const unsigned char BASE[32][3] = {
+    static const unsigned char BASE[33][3] = {
         {0,0,0},
         {214,190,138}, {224,202,152}, {206,180,126}, {198,172,118},
         {182,102,58},  {152,92,68},   {176,104,64},  {108,96,92},
@@ -25,7 +25,7 @@ static void core_tile_pixel(int id, int px, int py, unsigned char *rgba)
         {178,56,48},   {226,186,54},  {52,134,158},  {232,228,220},
         {64,68,76},    {156,162,170}, {228,224,216}, {196,202,210},
         {68,124,48},   {74,132,54},   {222,204,152}, {134,104,74},
-        {248,214,122}, {162,212,238}, {72,76,84}
+        {248,214,122}, {162,212,238}, {72,76,84},    {46,152,228}
     };
     int br = BASE[id][0], bg = BASE[id][1], bb = BASE[id][2];
     int n = (int)(vh((uint32_t)(id * 997 + py * 37 + px * 17)) & 31) - 16;
@@ -58,6 +58,11 @@ static void core_tile_pixel(int id, int px, int py, unsigned char *rgba)
         return;
     } else if (id == 31) {
         delta = (px == 0 || px == 7 || px == 8 || px == 15 || py == 0 || py == 15) ? 10 : -24;
+    } else if (id == 32) {
+        int wave = ((px + py * 2) % 8 < 2 || (px * 2 - py + 32) % 9 == 0) ? 24 : -6;
+        rgba[0] = (unsigned char)(38 + wave); rgba[1] = (unsigned char)(156 + wave);
+        rgba[2] = (unsigned char)(230 + (wave > 0 ? 18 : -8)); rgba[3] = 190;
+        return;
     }
     int r = br + delta, g = bg + delta, b = bb + delta;
     rgba[0] = (unsigned char)(r < 0 ? 0 : (r > 255 ? 255 : r));
@@ -144,15 +149,27 @@ int mc_jar_register_rgba(const char *name, const unsigned char *rgba16x16, int f
     if (g_count >= MC_MAX_BLOCKS) return 0;
     int id = g_count++;
     snprintf(g_blocks[id].name, sizeof g_blocks[id].name, "%s", name);
-    g_blocks[id].cat = (id <= 31) ? MC_CAT_CORE : mc_jar_classify(name);
+    g_blocks[id].cat = (id <= 32) ? MC_CAT_CORE : mc_jar_classify(name);
     g_blocks[id].from_jar = (uint8_t)(from_jar ? 1 : 0);
+    g_blocks[id].is_water = (strstr(name, "water") != NULL) ? 1 : 0;
     g_blocks[id].is_glow = (strstr(name, "glow") || strstr(name, "lantern") || strstr(name, "lamp") ||
                             strstr(name, "lava") || strstr(name, "shroomlight") || strstr(name, "torch") ||
                             strstr(name, "froglight") || strstr(name, "magma")) ? 1 : 0;
     if (from_jar) g_jar_cnt++;
     unsigned char tmp[16 * 16 * 4];
     if (!rgba16x16) { fallback_tile(name, tmp); rgba16x16 = tmp; }
+    else if (g_blocks[id].is_water && from_jar) {
+        for (int k = 0; k < 256; k++) {
+            int l = rgba16x16[k * 4 + 1];
+            tmp[k * 4 + 0] = (unsigned char)((l * 52) / 255);
+            tmp[k * 4 + 1] = (unsigned char)((l * 164) / 255);
+            tmp[k * 4 + 2] = (unsigned char)((l * 242) / 255);
+            tmp[k * 4 + 3] = 196;
+        }
+        rgba16x16 = tmp;
+    }
     write_tile_pixels(id, rgba16x16);
+    if (g_blocks[id].is_water) g_blocks[id].is_cutout = 1;
     return id;
 }
 
@@ -177,7 +194,7 @@ void mc_jar_init(void)
     g_pixels = (unsigned char *)calloc((size_t)(aw * ah * 4), 1);
     memset(g_blocks, 0, sizeof g_blocks);
     g_count = 1; g_jar_cnt = 0;
-    static const char *CORE_NAMES[32] = {
+    static const char *CORE_NAMES[33] = {
         "air", "core_sandstone", "core_smooth_sandstone", "core_cut_sandstone", "core_chiseled_sandstone",
         "core_red_sandstone", "core_terracotta", "core_orange_terracotta", "core_gray_terracotta",
         "core_cobblestone", "core_stone_bricks", "core_mossy_bricks", "core_chiseled_stone",
@@ -185,10 +202,10 @@ void mc_jar_init(void)
         "core_red_wool", "core_yellow_wool", "core_cyan_wool", "core_white_wool",
         "core_gray_concrete", "core_light_gray_concrete", "core_quartz_block", "core_iron_block",
         "core_oak_leaves", "core_cactus", "core_sand", "core_dirt",
-        "core_glowstone", "core_glass", "core_iron_bars"
+        "core_glowstone", "core_glass", "core_iron_bars", "core_water"
     };
     unsigned char tile[16 * 16 * 4];
-    for (int id = 1; id <= 31; id++) {
+    for (int id = 1; id <= 32; id++) {
         for (int y = 0; y < 16; y++)
             for (int x = 0; x < 16; x++)
                 core_tile_pixel(id, x, y, &tile[(y * 16 + x) * 4]);
@@ -196,6 +213,7 @@ void mc_jar_init(void)
     }
     g_blocks[29].is_glow = 1;
     g_blocks[30].is_cutout = 1;
+    g_blocks[32].is_cutout = 1; g_blocks[32].is_water = 1;
     g_inited = 1;
     mc_jar_auto_load();
     mc_jar_upload_atlas();
@@ -235,7 +253,7 @@ Rectangle mc_jar_tile_src(int id)
 
 const char *mc_jar_cat_name(int cat)
 {
-    static const char *CN[MC_CAT_COUNT] = { "全部", "基础31", "石材", "木材", "自然", "金属红石", "羊毛陶瓦", "玻璃/下界" };
+    static const char *CN[MC_CAT_COUNT] = { "全部", "基础32", "石材", "木材", "自然", "金属红石", "羊毛陶瓦", "玻璃/下界" };
     return (cat >= 0 && cat < MC_CAT_COUNT) ? CN[cat] : "全部";
 }
 

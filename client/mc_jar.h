@@ -5,10 +5,11 @@
 #include <stdint.h>
 #include "raylib.h"
 
-#define MC_ATL_COLS   64
-#define MC_ATL_ROWS   32
-#define MC_TILE_PX    16
-#define MC_MAX_BLOCKS 2048
+#define MC_ATL_COLS      64
+#define MC_ATL_ROWS      32
+#define MC_TILE_PX       16
+#define MC_MAX_BLOCKS    2048
+#define MC_CORE_WATER_ID 32
 
 enum {
     MC_CAT_ALL     = 0,
@@ -27,6 +28,7 @@ typedef struct {
     uint8_t cat;
     uint8_t is_cutout;
     uint8_t is_glow;
+    uint8_t is_water;
     uint8_t from_jar;
     Color   avg_col;
 } McBlockInfo;

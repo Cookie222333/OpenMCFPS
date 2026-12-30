@@ -20,7 +20,8 @@ Budgets: client <=3 MB (~1.50 MB), server <=1 MB (~283 KB), zip <=10 MB (~2.31 M
 shared/          C99 only (NO raylib.h; only netutil.h includes enet.h)
   protocol.h     wire format v8: 36-item CS2 arsenal, $800 economy, 4-slot utility(+Molotov), 8s DM prot, last_sw_seq ack
   netutil.h      net_send() helper over ENet
-  voxel_col.h/.c shared 3D .omcv voxel collision (slabs/stairs/fences/beds), step-up & 3D DDA raycast
+  voxel_col.h/.c shared 3D .omcv voxel collision (slabs/stairs/fences/beds/water), step-up & 3D DDA raycast
+  physics.h/.c   shared Fluid & Rigid-Body physics (water buoyancy/swim/edge-hop, MLG cushion, nade fluid & blast impulse)
   map.h/.c       Map v3 + 3D world @spawn_*_w/@site_*_w + 3D voxel BFS verify (Dust2 & Aim_Botz)
   sim.h/.c       30 Hz FPS physics, CS counter-strafe (2.6x brake accel), crouch, pistol-round 255 primary
   weapons.h/.c   36 items (AWP armored 1-tap chest=109; AK helm_hs=60), MC big-head balanced dmg
@@ -35,6 +36,7 @@ server/          authoritative 30 Hz server -> tinyfps_server (and embedded in c
   bomb_ops.c     C4 drop/pickup/plant/defuse & FFA/TDM pickups
   combat.h/.c    36 items, sequence-acked switch, spawn-prot immunity, DM siphon (+15/+30 HP), lag-comp hitscan
   srv_net.h/.c   ENet events, v8 HELLO/WELCOME/BUY_ITEM/THROW_NADE/SWITCH_WEAP/snapshots
+  plugin_api.h, plugin_host.h/.c, plugin_bridge.c  C ABI v1 dynamic server plugin host (.dll/.so/.dylib)
   game_server.h/.c  round lifecycle, economy payouts, human-priority C4 carrier, halftime swap, tx KB/s
   server_thread.h/.c  Win32/pthread wrapper for in-client "Host Match"
   server_main.c  standalone CLI (--port --ticks --bind --map --mode --bots --limit)
@@ -46,6 +48,7 @@ client/          raylib 5.5 game -> tinyfps
   lang.h/.c      zh-CN (default) / en-US UI & 36-item CS2 weapon table
   font_ui.h/.c   high-res anti-aliased Noto Sans SC (SIL OFL) trilinear font renderer
   weather.h/.c   6 real dynamic MC weathers & day-night sun/moon orbit, lightning flashes, 3D rain & falling snow
+  shader_water.h/.c  GLSL 330 animated liquid water shader (3-wave ripples, Fresnel sky reflection, caustics)
   shader_world.h/.c  GLSL 330 real 2048px hardware Shadow Map + 3x3 PCF soft shadows (zero grid acne, 150+ FPS)
   ui_core.h/.c   CozyUI+ (GPLv3, Fogg05) 9-slice UI toolkit + hover/tab/click SFX + carved-stone OpenMCFPS logo
   menu.h, ui_main.c, ui_lobby.c, ui_buy.c, ui_skin.c, ui_settings.c  5-tab CS2 shop, custom avatar & toggles
@@ -80,5 +83,5 @@ tools/           gen_maps_v4.py, gen_voxel_maps.py, import_schem.py, bot.c, smok
 ```
 
 ## Status
-v9.0 release ready: Editor Project Hub (new project + history, no bundled maps), shadow intensity & size sliders,
-in-game drag-and-drop / picker custom map import, Win/macOS/Linux release packaging + GitHub Actions CI.
+v9.1 release ready: animated liquid water + shared fluid/blast physics engine, brighter BSL lighting,
+UDP server guide (SERVER_GUIDE.md), and C ABI v1 cross-platform server plugin interface.

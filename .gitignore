@@ -7,4 +7,9 @@ exports/
 .vscode/
 .idea/
 .DS_Store
+__pycache__/
+*.pyc
+plugins/*.dll
+plugins/*.so
+plugins/*.dylib
 assets/maps/custom_maps.txt

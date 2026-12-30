@@ -1,4 +1,5 @@
 #include "sim.h"
+#include "physics.h"
 
 #include <math.h>
 #include <string.h>
@@ -80,6 +81,9 @@ void sim_step_move(PlayerSim *p, const InputCmd *in, const Map *m)
 
     p->crouched = (in->buttons & BTN_CROUCH) != 0;
     float ph = p->crouched ? PLAYER_CROUCH_H : PLAYER_HEIGHT;
+
+    // Shared Fluid Physics Engine: real water buoyancy, swimming, edge-hop & MLG fall cushion!
+    if (phys_step_water_player(p, in, m, ph, dt)) return;
 
     float fwd = 0.0f, right = 0.0f;
     if (in->buttons & BTN_FWD)   fwd += 1.0f;

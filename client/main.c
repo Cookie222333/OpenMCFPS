@@ -68,7 +68,7 @@ static void start_host(void)
     SrvConfig sc = {
         cfg.port, NULL, cfg.host_map, cfg.host_bots,
         cfg.host_mode == MODE_DEFUSE ? DEFAULT_ROUND_LIM : DEFAULT_FRAG_LIM,
-        DEFAULT_TIME_LIM, cfg.host_mode, 0
+        DEFAULT_TIME_LIM, cfg.host_mode, 0, "plugins"
     };
     if (srv_thread_start(&sc) != 0) return;
     gc_init_online(&world, cfg.host_map, (uint8_t)cfg.primary_weap, (uint8_t)cfg.secondary_weap);

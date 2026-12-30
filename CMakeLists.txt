@@ -38,6 +38,7 @@ endif()
 
 set(SHARED_SRC
     shared/voxel_col.c
+    shared/physics.c
     shared/map.c
     shared/sim.c
     shared/weapons.c
@@ -52,6 +53,8 @@ set(SERVER_CORE_SRC
     server/nades.c
     server/combat.c
     server/srv_net.c
+    server/plugin_host.c
+    server/plugin_bridge.c
     server/game_server.c)
 
 function(cs_target t)
@@ -69,7 +72,7 @@ endfunction()
 add_executable(tinyfps_server server/server_main.c ${SERVER_CORE_SRC} ${SHARED_SRC})
 cs_target(tinyfps_server)
 target_include_directories(tinyfps_server PRIVATE "${CMAKE_SOURCE_DIR}/server")
-target_link_libraries(tinyfps_server PRIVATE enet)
+target_link_libraries(tinyfps_server PRIVATE enet ${CMAKE_DL_LIBS})
 
 add_executable(tinyfps_bot tools/bot.c ${SHARED_SRC})
 cs_target(tinyfps_bot)
@@ -84,6 +87,7 @@ add_executable(tinyfps
     client/lang.c
     client/font_ui.c
     client/weather.c
+    client/shader_water.c
     client/shader_world.c
     client/ui_core.c
     client/ui_main.c
@@ -132,7 +136,7 @@ target_link_libraries(tinyfps PRIVATE raylib enet)
 if(WIN32)
     target_link_libraries(tinyfps PRIVATE winhttp imm32 comdlg32)
 else()
-    target_link_libraries(tinyfps PRIVATE Threads::Threads)
+    target_link_libraries(tinyfps PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 endif()
 if(APPLE)
     target_link_libraries(tinyfps PRIVATE "-framework IOKit" "-framework Cocoa" "-framework OpenGL")
@@ -160,6 +164,7 @@ add_executable(tinyfps_editor
     client/font_ui.c
     client/ui_core.c
     client/weather.c
+    client/shader_water.c
     client/shader_world.c
     client/mc_inflate.c
     client/mc_jar.c

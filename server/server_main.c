@@ -9,19 +9,29 @@
 
 int main(int argc, char **argv)
 {
-    SrvConfig cfg = { DEFAULT_PORT, NULL, 0, 0, 0, DEFAULT_TIME_LIM, MODE_DEFUSE, 1 };
+    SrvConfig cfg = { DEFAULT_PORT, NULL, 0, 0, 0, DEFAULT_TIME_LIM, MODE_DEFUSE, 1, "plugins" };
     long max_ticks = 0;
-    for (int i = 1; i + 1 < argc; i += 2) {
-        if (!strcmp(argv[i], "--port")) cfg.port = atoi(argv[i + 1]);
-        else if (!strcmp(argv[i], "--ticks")) max_ticks = atol(argv[i + 1]);
-        else if (!strcmp(argv[i], "--bind")) cfg.bind_addr = argv[i + 1];
-        else if (!strcmp(argv[i], "--map")) cfg.map_index = atoi(argv[i + 1]);
-        else if (!strcmp(argv[i], "--bots")) cfg.bot_count = atoi(argv[i + 1]);
-        else if (!strcmp(argv[i], "--limit") || !strcmp(argv[i], "--fraglimit")) cfg.limit = atoi(argv[i + 1]);
-        else if (!strcmp(argv[i], "--timelimit")) cfg.time_limit = atoi(argv[i + 1]);
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
+            puts("OpenMCFPS Dedicated Server (UDP / ENet 1.3.18)\n"
+                 "Usage: tinyfps_server [--port 27015] [--bind 0.0.0.0] [--map 0]\n"
+                 "       [--mode defuse|ffa|tdm] [--bots 0..9] [--limit 13]\n"
+                 "       [--timelimit 300] [--plugins plugins] [--ticks 0]");
+            return 0;
+        }
+        if (i + 1 >= argc) break;
+        if (!strcmp(argv[i], "--port")) cfg.port = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--ticks")) max_ticks = atol(argv[++i]);
+        else if (!strcmp(argv[i], "--bind")) cfg.bind_addr = argv[++i];
+        else if (!strcmp(argv[i], "--map")) cfg.map_index = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--bots")) cfg.bot_count = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--limit") || !strcmp(argv[i], "--fraglimit")) cfg.limit = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--timelimit")) cfg.time_limit = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--plugins")) cfg.plugin_dir = argv[++i];
         else if (!strcmp(argv[i], "--mode")) {
-            if (!strcmp(argv[i + 1], "ffa")) cfg.game_mode = MODE_FFA;
-            else if (!strcmp(argv[i + 1], "tdm")) cfg.game_mode = MODE_TDM;
+            const char *m = argv[++i];
+            if (!strcmp(m, "ffa")) cfg.game_mode = MODE_FFA;
+            else if (!strcmp(m, "tdm")) cfg.game_mode = MODE_TDM;
             else cfg.game_mode = MODE_DEFUSE;
         }
     }

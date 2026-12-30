@@ -11,6 +11,7 @@ typedef struct {
     int         time_limit;
     int         game_mode;   // MODE_DEFUSE, MODE_FFA, MODE_TDM
     int         init_enet;
+    const char *plugin_dir;  // optional folder of .dll/.so/.dylib server plugins (NULL to disable)
 } SrvConfig;
 
 int   srv_init(const SrvConfig *cfg);

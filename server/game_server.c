@@ -6,10 +6,12 @@
 #include "combat.h"
 #include "economy.h"
 #include "nades.h"
+#include "plugin_host.h"
 #include "srv_net.h"
 #include "srv_state.h"
 
-static SrvState g;
+static SrvState   g;
+static OmcHostApi g_plugin_api;
 static const char *BOT_NAMES[] = {
     "Notch", "Alex", "Steve", "jeb_", "Dinnerbone", "Herobrine", "Grumm", "Etho", "Sparklez", "Mumbo"
 };
@@ -52,6 +54,7 @@ static void start_round(void)
     }
     MsgRound mr = { MSG_ROUND, 0, 255, 0, g.round_num };
     srv_broadcast(&g, &mr, sizeof mr, 1);
+    plugin_fire_round_start(g.round_num);
     printf("[server] round %d started (mode=%d, T=%d CT=%d, carrier=%d)\n",
            g.round_num, g.game_mode, g.score_t, g.score_ct, g.bomb_carrier);
 }
@@ -111,10 +114,12 @@ int srv_init(const SrvConfig *cfg)
     g.host = enet_host_create(&addr, MAX_PLAYERS, CH_COUNT, 0, 0);
     if (!g.host) { fprintf(stderr, "[server] cannot bind UDP %d\n", addr.port); return 1; }
     g.tx_last_ms = enet_time_get();
+    plugin_bridge_bind(&g, &g_plugin_api);
+    if (cfg->plugin_dir && cfg->plugin_dir[0]) plugin_host_init(cfg->plugin_dir, &g_plugin_api);
     start_match(g.map_index);
     spawn_bots();
-    printf("[server] listening UDP %d, %d Hz, map='%s', mode=%d, bots=%d\n",
-           addr.port, TICK_RATE, g.map.code, g.game_mode, g.bot_count);
+    printf("[server] listening UDP %d, %d Hz, map='%s', mode=%d, bots=%d, plugins=%d\n",
+           addr.port, TICK_RATE, g.map.code, g.game_mode, g.bot_count, plugin_host_count());
     return 0;
 }
 
@@ -132,6 +137,7 @@ static void end_round(uint8_t win_team, uint8_t evt)
     econ_on_round_end(&g, win_team, evt);
     MsgRound mr = { MSG_ROUND, evt, win_team, g.bomb_site, g.round_num };
     srv_broadcast(&g, &mr, sizeof mr, 1);
+    plugin_fire_round_end(g.round_num, win_team, g.score_t, g.score_ct);
     printf("[server] round %d ended -> winner=%s (T=%d CT=%d)\n",
            g.round_num, win_team == TEAM_T ? "T" : "CT", g.score_t, g.score_ct);
 
@@ -173,7 +179,7 @@ static void step_defuse_logic(void)
     if (g.bomb_state == BOMB_DEFUSED) { end_round(TEAM_CT, 3); return; }
     if (g.bomb_state == BOMB_PLANTED) {
         g.bomb_timer -= TICK_DT;
-        if (g.bomb_timer <= 0.0f) { g.bomb_state = BOMB_EXPLODED; end_round(TEAM_T, 4); return; }
+        if (g.bomb_timer <= 0.0f) { g.bomb_state = BOMB_EXPLODED; plugin_fire_bomb(OMC_BOMB_EXPLODED, -1, g.bomb_site); end_round(TEAM_T, 4); return; }
     } else if (g.match_timer <= 0.0f) { end_round(TEAM_CT, 5); return; }
 
     int alive_t = 0, alive_ct = 0, total_t = 0, total_ct = 0;
@@ -234,6 +240,7 @@ void srv_tick(void)
 
     combat_step_pickups(&g);
     nades_tick(&g);
+    plugin_fire_tick(g.tick);
     if (g.game_mode == MODE_DEFUSE) step_defuse_logic();
     else if (g.match_timer <= 0.0f) { g.match_state = MATCH_INTERMISSION; g.match_timer = INTERMISSION_TIME; }
 
@@ -249,6 +256,6 @@ void srv_tick(void)
     if (now - g.tx_last_ms >= 1000) { g.tx_kbps = (float)g.tx_bytes_sec / 1024.0f; g.tx_bytes_sec = 0; g.tx_last_ms = now; }
 }
 
-void srv_shutdown(void) { if (g.host) { enet_host_flush(g.host); enet_host_destroy(g.host); g.host = NULL; } if (g.owns_enet) enet_deinitialize(); }
+void srv_shutdown(void) { plugin_host_shutdown(); if (g.host) { enet_host_flush(g.host); enet_host_destroy(g.host); g.host = NULL; } if (g.owns_enet) enet_deinitialize(); }
 float srv_tx_kbps(void) { return g.tx_kbps; }
 int srv_player_count(void) { int n = 0; for (int i = 0; i < MAX_PLAYERS; i++) n += g.players[i].used; return n; }
