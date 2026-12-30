@@ -1,0 +1,10 @@
+build/
+cache/
+exports/
+*.log
+*.ini
+/*.png
+.vscode/
+.idea/
+.DS_Store
+assets/maps/custom_maps.txt

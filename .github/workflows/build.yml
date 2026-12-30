@@ -1,0 +1,44 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: ubuntu-22.04,  name: linux }
+          - { os: macos-14,      name: macos }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Build (Unix)
+        if: runner.os != 'Windows'
+        run: bash build.sh
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/smoke_test.ps1
+
+      - name: Smoke test (Unix)
+        if: runner.os != 'Windows'
+        run: bash tools/smoke_test.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tinyfps-${{ matrix.name }}
+          path: build/bin/

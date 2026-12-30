@@ -1,0 +1,50 @@
+@theme arena
+@spawn_t 19.5 19.5
+@spawn_ct 19.5 12.5
+@spawn_ct 12.5 12.5
+@spawn_ct 26.5 12.5
+@spawn_ct 12.5 19.5
+@spawn_ct 26.5 19.5
+@spawn_ct 12.5 26.5
+@spawn_ct 26.5 26.5
+@spawn_ct 19.5 26.5
+r###r###r###r###r###r###r###r###r###r##r
+#......................................#
+#......................................#
+#......................................#
+r...L..............................L...r
+#....gggggggggggggggggggggggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+r....gggggggggggggggggggggggggggggg....r
+#....gggggggggggggggggggggggggggggg....#
+#....gggggggggggggg==gggggggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+r....gggggggggggggggggggggggggggggg....r
+#....gggggggggggggggggggggggggggggg....#
+#....gggggggggPggggggggggPggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+r....ggggggggggg........ggggggggggg....r
+#....ggggggggggg........ggggggggggg....#
+#....ggggggggggg........ggggggggggg....#
+#....ggggg=ggggg........ggggg=ggggg....#
+r....ggggg=ggggg........ggggg=ggggg....r
+#....ggggggggggg........ggggggggggg....#
+#....ggggggggggg........ggggggggggg....#
+#....ggggggggggg........ggggggggggg....#
+r....gggggggggggggggggggggggggggggg....r
+#....gggggggggPggggggggggPggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+r....gggggggggggggggggggggggggggggg....r
+#....gggggggggggggg==gggggggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+r....gggggggggggggggggggggggggggggg....r
+#....gggggggggggggggggggggggggggggg....#
+#....gggggggggggggggggggggggggggggg....#
+#...L..............................L...#
+r......................................r
+#......................................#
+#......................................#
+####r###r###r###r###r###r###r###r###r###

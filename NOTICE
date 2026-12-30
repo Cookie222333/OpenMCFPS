@@ -1,0 +1,13 @@
+# Third-Party Notices
+
+## Minecraft Skins & Branding
+- CraftStrike is an **independent, free, open-source FPS project** and is **not an official Minecraft product, nor approved by or associated with Mojang or Microsoft**.
+- No copyrighted Minecraft game textures, panoramas, logos, or sounds are bundled in this repository.
+  The title screen Ice Caves panorama and 16x16 block textures are **procedurally generated original assets**.
+- When a player enters a Minecraft username, CraftStrike fetches that player's **publicly hosted skin & cape** at runtime directly from Mojang's official public API (`api.mojang.com` / `sessionserver.mojang.com`) and caches it locally in `cache/skins/`.
+
+## Open-Source Libraries & Fonts
+- **raylib 5.5** — zlib/libpng License (https://github.com/raysan5/raylib)
+- **ENet 1.3.18** — MIT License (https://github.com/lsalzman/enet)
+- **Fusion Pixel Font (12px proportional zh_hans, subsetted)** — SIL Open Font License 1.1
+  (https://github.com/TakWolf/fusion-pixel-font, see `assets/fonts/OFL.txt`)

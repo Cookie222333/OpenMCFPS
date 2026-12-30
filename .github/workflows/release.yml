@@ -1,0 +1,80 @@
+name: Release OpenMCFPS (Windows / macOS / Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 9.0.0)"
+        required: true
+        default: "9.0.0"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & Smoke Test (Windows)
+        shell: pwsh
+        run: |
+          ./build.ps1
+          ./tools/smoke_test.ps1
+          $ver = "${{ github.event.inputs.version || github.ref_name }}".TrimStart('v')
+          ./tools/package.ps1 -Version $ver -WithSource
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openmcfps-windows
+          path: build/dist/*.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & Package (macOS Universal/Native .app + zip)
+        run: |
+          chmod +x build.sh tools/smoke_test.sh tools/package.sh
+          ./build.sh
+          ./tools/smoke_test.sh
+          VER="${{ github.event.inputs.version || github.ref_name }}"
+          ./tools/package.sh "${VER#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openmcfps-macos
+          path: build/dist/openmcfps-macos-*.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install X11/OpenGL/ALSA dev libs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev
+      - name: Build & Package (Linux .tar.gz)
+        run: |
+          chmod +x build.sh tools/smoke_test.sh tools/package.sh
+          ./build.sh
+          ./tools/smoke_test.sh
+          VER="${{ github.event.inputs.version || github.ref_name }}"
+          ./tools/package.sh "${VER#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openmcfps-linux
+          path: build/dist/openmcfps-linux-*.tar.gz
+
+  publish-release:
+    needs: [build-windows, build-macos, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
