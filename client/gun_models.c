@@ -1,6 +1,7 @@
 #include "gun_models.h"
 
 #include <math.h>
+#include <stddef.h>
 #include "gun_defs.h"
 #include "gun_inspect.h"
 #include "mc_model.h"
