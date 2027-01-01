@@ -5,6 +5,7 @@
 #include "raylib.h"
 #include "rlgl.h"
 #include "avatar.h"
+#include "app_paths.h"
 #include "audio.h"
 #include "config.h"
 #include "custom_map.h"
@@ -153,6 +154,7 @@ static uint16_t sample_inputs(void)
 
 int main(int argc, char **argv)
 {
+    app_paths_init();
     const char *v_kind = NULL, *v_arg = "0", *v_shot = "shot.png";
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--viewer") && i + 1 < argc) {

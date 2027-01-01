@@ -80,6 +80,7 @@ target_link_libraries(tinyfps_bot PRIVATE enet)
 
 add_executable(tinyfps
     client/main.c
+    client/app_paths.c
     client/win_ime.c
     client/display.c
     client/config.c
@@ -155,6 +156,7 @@ endif()
 
 add_executable(tinyfps_editor
     editor/editor_main.c
+    client/app_paths.c
     editor/editor_io.c
     editor/editor_ops.c
     editor/editor_proj.c

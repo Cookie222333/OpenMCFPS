@@ -7,14 +7,30 @@
 static Font ui_font;
 static int  has_custom_font = 0;
 
+static uint32_t read_u32_le(const unsigned char bytes[4])
+{
+    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
+           ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+}
+
 static int *load_codepoints(const char *path, int *out_count)
 {
     FILE *fp = fopen(path, "rb");
     if (!fp) return NULL;
-    uint32_t count = 0;
-    if (fread(&count, 4, 1, fp) != 1 || count == 0 || count > 20000) { fclose(fp); return NULL; }
+    unsigned char bytes[4];
+    if (fread(bytes, 1, 4, fp) != 4) { fclose(fp); return NULL; }
+    uint32_t count = read_u32_le(bytes);
+    if (count == 0 || count > 20000) { fclose(fp); return NULL; }
     int *cps = (int *)malloc(sizeof(int) * count);
-    if (!cps || fread(cps, 4, count, fp) != count) { free(cps); fclose(fp); return NULL; }
+    if (!cps) { fclose(fp); return NULL; }
+    for (uint32_t i = 0; i < count; i++) {
+        if (fread(bytes, 1, 4, fp) != 4) { free(cps); fclose(fp); return NULL; }
+        uint32_t cp = read_u32_le(bytes);
+        if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+            free(cps); fclose(fp); return NULL;
+        }
+        cps[i] = (int)cp;
+    }
     fclose(fp); *out_count = (int)count; return cps;
 }
 
@@ -23,14 +39,24 @@ static int try_load_pair(const char *ttf, const char *cp, int bake_px, int filte
     if (!FileExists(ttf)) return 0;
     int count = 0;
     int *cps = load_codepoints(cp, &count);
-    ui_font = LoadFontEx(ttf, bake_px, cps, count);
+    // A missing character list makes raylib load only its ASCII defaults.
+    if (!cps) {
+        TraceLog(LOG_WARNING, "UI FONT: Cannot read character list: %s", cp);
+        return 0;
+    }
+    Font font = LoadFontEx(ttf, bake_px, cps, count);
     free(cps);
-    if (ui_font.texture.id > 0 && ui_font.glyphCount > 95) {
+    int index = (font.glyphs && font.recs) ? GetGlyphIndex(font, 0x4e2d) : 0;
+    if (font.texture.id > 0 && font.texture.id != GetFontDefault().texture.id &&
+        font.glyphCount > 95 && font.glyphs && font.recs &&
+        font.glyphs[index].value == 0x4e2d && font.recs[index].width > 0) {
+        ui_font = font;
         GenTextureMipmaps(&ui_font.texture);
         SetTextureFilter(ui_font.texture, filter);
         has_custom_font = 1;
         return 1;
     }
+    if (font.texture.id != GetFontDefault().texture.id && font.glyphs) UnloadFont(font);
     return 0;
 }
 
@@ -50,6 +76,7 @@ void font_ui_init(void)
         snprintf(cp,  sizeof cp,  "%scodepoints.bin",   prefixes[i]);
         if (try_load_pair(ttf, cp, 24, TEXTURE_FILTER_POINT)) return;
     }
+    TraceLog(LOG_WARNING, "UI FONT: Chinese font unavailable; check assets/fonts");
 }
 
 void font_ui_shutdown(void)

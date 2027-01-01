@@ -47,6 +47,7 @@ client/          raylib 5.5 game -> tinyfps
   custom_map.h/.c  in-game drag-and-drop & picker custom .omcv/.txt map importer + registry
   lang.h/.c      zh-CN (default) / en-US UI & 36-item CS2 weapon table
   font_ui.h/.c   high-res anti-aliased Noto Sans SC (SIL OFL) trilinear font renderer
+  app_paths.h/.c locate bundled assets when the client or editor starts outside its installation directory
   weather.h/.c   6 real dynamic MC weathers & day-night sun/moon orbit, lightning flashes, 3D rain & falling snow
   shader_water.h/.c  GLSL 330 animated liquid water shader (3-wave ripples, Fresnel sky reflection, caustics)
   shader_world.h/.c  GLSL 330 real 2048px hardware Shadow Map + 3x3 PCF soft shadows (zero grid acne, 150+ FPS)

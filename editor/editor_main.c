@@ -8,6 +8,7 @@
 #include "win_ime.h"
 #include "display.h"
 #include "font_ui.h"
+#include "app_paths.h"
 #include "ui_core.h"
 #include "shader_world.h"
 #include "raylib.h"
@@ -85,6 +86,7 @@ static void cycle_tactical_mode(EditorUiState *ui)
 
 int main(int argc, char **argv)
 {
+    app_paths_init();
     const char *shot_path = NULL;
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot_path = argv[++i];
