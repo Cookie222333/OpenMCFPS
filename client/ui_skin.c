@@ -40,7 +40,7 @@ MenuAction ui_draw_skin(UiScreen *scr, ClientConfig *cfg, float t)
         pose_mode == 2 ? 0.55f : 0.0f,
         pose_mode == 2 ? 1 : 0,
         pose_mode == 3 ? 1 : 0,
-        cfg->primary_weap, -1, 0, 1, 1, 0
+        cfg->primary_weap, -1, 0, 1, 1, 0, 0.0f
     };
     mc_draw_player(mc_skin_get(cfg->name), (Vector3){ 0, 0, 0 }, skin_yaw, &ma);
     EndMode3D();
